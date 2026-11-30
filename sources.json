@@ -11,6 +11,11 @@
       "enabled": true
     },
 {
+      "name": "Indonesia2",
+      "url": "https://www.open-epg.com/files/indonesia.xml",
+      "enabled": true
+    },
+{
       "name": "Malaysia",
       "url": "https://iptv-epg.org/files/epg-my.xml",
       "enabled": true
