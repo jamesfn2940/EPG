@@ -1,57 +1,53 @@
 name: Merge & Sync EPG
 
 on:
-  # ── Auto-run every day at 04:00 UTC ──────────────────────────────────────
   schedule:
-    - cron: "0 22 * * *"
-
-  # ── Manual trigger from the Actions tab ──────────────────────────────────
+    - cron: "0 22 * * *"   # 05:00 WIB
   workflow_dispatch:
 
 jobs:
   merge-epg:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # needed to push the merged file back to the repo
+      contents: write
 
     steps:
-      # 1. Check out the repository
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. Set up Python (stdlib only — no pip install needed)
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      # 3. Run the merger
       - name: Merge EPG sources
         env:
-          OUTPUT_FILE: epg_merged.xml   # change path/name if you prefer
+          OUTPUT_FILE: epg_merged.xml
           FETCH_TIMEOUT: "120"
         run: python merge_epg.py
+
       - name: Compress merged EPG
-        run: gzip -9 -f epg_merged.xml
-
-      # 4. Commit & push the merged file (only if something changed)
-      - name: Recompress EPG
         run: |
-          gunzip -c epg_merged.xml.gz | xz -6 -T0 > epg_merged.xml.xz
-          rm epg_merged.xml.gz
-          ls -lh epg_merged.xml.xz
+          gzip -9 -f epg_merged.xml
+          ls -lh epg_merged.xml.gz
 
-      - name: Commit merged EPG
+      - name: Upload to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view epg >/dev/null 2>&1 || gh release create epg --title "EPG" --notes "Auto-updated EPG"
+          gh release upload epg epg_merged.xml.gz --clobber
+
+      - name: Commit status
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add epg_merged.xml.xz epg_status.json
-          git rm --cached --ignore-unmatch epg_merged.xml.gz
-          # Only commit if there are actual changes
+          git rm --cached --ignore-unmatch epg_merged.xml.gz epg_merged.xml.xz
+          git add epg_status.json
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "chore: auto-update merged EPG [$(date -u '+%Y-%m-%d %H:%M UTC')]"
+            git commit -m "chore: update EPG status [$(date -u '+%Y-%m-%d %H:%M UTC')]"
             git pull --rebase origin main
             git push
           fi
