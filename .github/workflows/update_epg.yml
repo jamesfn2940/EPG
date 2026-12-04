@@ -26,6 +26,50 @@ jobs:
           FETCH_TIMEOUT: "120"
         run: python merge_epg.py
 
+      - name: Trim EPG
+        run: |
+          cat > /tmp/trim.py <<'EOF'
+          import xml.etree.ElementTree as ET
+          from datetime import datetime, timedelta, timezone
+
+          now = datetime.now(timezone.utc)
+          lo, hi = now - timedelta(hours=6), now + timedelta(days=2)
+
+          def t(s):
+              s = s.strip()
+              if " " not in s:
+                  s += " +0000"
+              return datetime.strptime(s, "%Y%m%d%H%M%S %z")
+
+          it = ET.iterparse("epg_merged.xml", events=("start", "end"))
+          _, root = next(it)
+          depth = 0
+          with open("trim.xml", "wb") as f:
+              f.write(b'<?xml version="1.0" encoding="UTF-8"?>\n<tv>\n')
+              for ev, el in it:
+                  if ev == "start":
+                      depth += 1
+                      continue
+                  depth -= 1
+                  if depth != 0:
+                      continue
+                  keep = True
+                  if el.tag == "programme":
+                      try:
+                          start = t(el.get("start"))
+                          stop = t(el.get("stop") or el.get("start"))
+                          keep = stop >= lo and start <= hi
+                      except ValueError:
+                          pass
+                  if keep:
+                      f.write(ET.tostring(el, encoding="utf-8"))
+                  root.clear()
+              f.write(b"</tv>\n")
+          EOF
+          python /tmp/trim.py
+          ls -lh epg_merged.xml trim.xml
+          mv trim.xml epg_merged.xml
+
       - name: Compress merged EPG
         run: |
           gzip -9 -f epg_merged.xml
