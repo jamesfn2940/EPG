@@ -35,11 +35,18 @@ jobs:
         run: gzip -9 -f epg_merged.xml
 
       # 4. Commit & push the merged file (only if something changed)
+      - name: Recompress EPG
+        run: |
+          gunzip -c epg_merged.xml.gz | xz -6 -T0 > epg_merged.xml.xz
+          rm epg_merged.xml.gz
+          ls -lh epg_merged.xml.xz
+
       - name: Commit merged EPG
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add epg_merged.xml.gz epg_status.json
+          git add epg_merged.xml.xz epg_status.json
+          git rm --cached --ignore-unmatch epg_merged.xml.gz
           # Only commit if there are actual changes
           if git diff --cached --quiet; then
             echo "No changes to commit."
