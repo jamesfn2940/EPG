@@ -35,7 +35,12 @@
       "url": "https://iptv-epg.org/files/epg-us.xml",
       "enabled": true
     },
-    {
+{
+      "name": "USA2",
+      "url": "https://www.open-epg.com/files/unitedstates.xml.gz",
+      "enabled": true
+    },
+{
       "name": "Mix",
       "url": "https://www.open-epg.com/generate/8tJ5AaJycY.xml",
       "enabled": true
